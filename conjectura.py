@@ -17,7 +17,7 @@ def gerar_trajetoria(n):
 
 
 # --- ESCOLHA O NÚMERO A SER TESTADO AQUI ---
-numero_escolhido = 27
+numero_escolhido = 171
 
 # Calculando a trajetória
 historico = gerar_trajetoria(numero_escolhido)
@@ -29,7 +29,7 @@ print(f"Total de etapas: {total_passos}")
 print(f"Maior valor atingido (Pico): {pico_maximo}")
 
 # --- GERANDO O GRÁFICO DA CURVA ---
-plt.figure(figsize=(12, 6))
+plt.figure(figsize=(8, 4))
 plt.plot(
     historico,
     marker="o",

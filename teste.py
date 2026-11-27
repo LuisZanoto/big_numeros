@@ -1,4 +1,12 @@
-"""Busca soluções de soma de cubos usando exclusivamente Numba CPU prange."""
+"""Busca soluções de soma de cubos usando exclusivamente Numba CPU prange.
+
+Tempo CPU (Numba prange): 1339.376 s --> 23 minutos
+Soluções: [(139643, -74169, -132288), (139643, -132288, -74169), (62709, 17421, -63154), (2106, 237, -2107), (468, 87, -469), (297, 161, -312), (3, 0, -1), (3, -1, 0), (0, -1, 3), (468, -469, 87), (2106, -2107, 237)]
+
+Solução de Booker (teste): (-74169, 139643, -132288)
+Encontrada no Numba CPU:   True
+
+"""
 import math, time
 import numpy as np
 
@@ -8,7 +16,7 @@ try:
 except ImportError:
     NUMBA_OK = False
 
-# =================== CONFIGURAÇÃO ===================
+""" =================== CONFIGURAÇÃO ===================
 #K = 33
 #KNOWN_X =   8_866_128_975_287_528
 #KNOWN_Y =  -8_778_405_442_862_239
@@ -20,7 +28,11 @@ K = 26
 KNOWN_X =   -74_169
 KNOWN_Y =  139_643
 KNOWN_Z =  -132_288
-
+"""
+K = 33
+KNOWN_X =   8_866_128_975_287_528
+KNOWN_Y =  -8_778_405_442_862_239
+KNOWN_Z =  -2_736_111_468_807_040
 
 KNOWN_D = KNOWN_X + KNOWN_Y          # x + y = 65,474
 
