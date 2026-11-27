@@ -22,7 +22,8 @@ from numba import njit, prange
 
 # =================== CONFIGURAÇÃO ===================
 K        = 26
-R        = 8400_000                  # Limite da busca: |x|, |y|, |z| <= R
+# demora 5 minutos para R = 1.400.000, mas é rápido para R <= 400.000
+R        = 1400_000                  # Limite da busca: |x|, |y|, |z| <= R
 Y_MAX    = R                        # y <= R
 # Cota superior exata para Δ >= 0: c <= cbrt(4·Y_MAX³ - 4K)
 C_MAX    = min(2 * R, int(np.cbrt(4.0 * (Y_MAX ** 3) - 4 * K)))
