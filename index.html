@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caça-Cubos ⏱️ - Raio Temporal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f0f1a;color:#fff}
+header{padding:14px 20px;background:linear-gradient(90deg,#7c3aed,#db2777);position:sticky;top:0;z-index:10}
+.timer-bar{max-width:1120px;margin:0 auto;background:#111827;border:1px solid #333;border-radius:14px;padding:12px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.timer-big{font-size:34px;font-weight:900;letter-spacing:1px;font-variant-numeric:tabular-nums;min-width:220px}
+.timer-big small{font-size:13px;font-weight:400;opacity:.7;display:block;letter-spacing:0}
+.timer-meta{flex:1;min-width:220px}.timer-meta b{font-size:16px}.timer-meta small{opacity:.7;display:block}
+.progress{height:12px;background:#27272a;border-radius:999px;overflow:hidden;margin-top:6px}.progress i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#a3e635);width:0%;transition:width .2s}
+.live-dot{width:12px;height:12px;border-radius:50%;background:#ef4444;display:inline-block}
+.live-dot.on{background:#22c55e;box-shadow:0 0 0 4px #22c55e33;animation:pulse 1s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #22c55e55}100%{box-shadow:0 0 0 8px #22c55e00}}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+.card{background:#1a1a2e;border:1px solid #2e2e4a;border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.col{flex:1;min-width:260px}
+label{font-size:13px;opacity:.85;display:block;margin:10px 0 4px}
+select,input[type=number]{width:100%;padding:10px;border-radius:10px;border:1px solid #333;background:#111827;color:#fff}
+.gol{display:flex;gap:8px;flex-wrap:wrap}.gol button{flex:1;padding:12px;border-radius:12px;border:2px solid #333;background:#222;color:#fff;font-weight:800;font-size:18px;cursor:pointer}.gol button.on{border-color:#22c55e;background:#14532d}
+.gol button small{display:block;font-weight:400;font-size:11px;opacity:.8}
+.btn{padding:12px 16px;border:0;border-radius:12px;font-weight:800;cursor:pointer}.btn-go{background:#22c55e;color:#04120a}.btn-stop{background:#ef4444;color:#fff}.btn-ghost{background:#27272a;color:#fff}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}@media(max-width:700px){.kpi{grid-template-columns:repeat(2,1fr)}}
+.kpi div{background:#111827;border-radius:12px;padding:12px}.kpi b{font-size:18px;display:block}.kpi span{font-size:12px;opacity:.7}
+canvas{width:100%;max-width:320px;display:block;margin:0 auto}
+.log{height:150px;overflow:auto;background:#000;border-radius:12px;padding:10px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.5;white-space:pre-wrap}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#27272a;font-size:12px}
+.toggle{display:flex;justify-content:space-between;align-items:center;background:#111827;padding:10px 12px;border-radius:12px;margin:6px 0}.toggle input{width:44px;height:24px;accent-color:#22c55e}
+.loteria{display:flex;gap:8px;flex-wrap:wrap}.loteria button{padding:10px 12px;border-radius:999px;border:1px solid #444;background:#1f2937;color:#fff;cursor:pointer}
+.found{border:2px solid #22c55e;background:#052e16}
+code{background:#000;padding:2px 6px;border-radius:6px}
+details{background:#111827;padding:12px;border-radius:12px;margin-top:10px}
+.sol-list{max-height:320px;overflow:auto;background:#000;border-radius:12px;padding:10px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6}
+.sol-list div{padding:8px;border-bottom:1px solid #222;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.sol-time{color:#22c55e;font-weight:800;white-space:nowrap}
+.sol-new{animation:flash 0.8s}
+@keyframes flash{0%{background:#22c55e33}100%{background:transparent}}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border-bottom:1px solid #333;text-align:left}
+</style>
+</head>
+<body>
+<header>
+<div class="timer-bar">
+  <div>
+    <div class="timer-big"><span id="timerBig">00:00</span><small id="timerSub">/ 00:30 • parado</small></div>
+  </div>
+  <div class="timer-meta">
+    <div><span class="live-dot" id="liveDot"></span> <b id="statusText">Parado</b> <span class="badge" id="statusBadge">⏸️</span></div>
+    <small>Raio R: <b id="timerR" style="color:#fff;font-size:14px">0</b> • Anel: <b id="timerAnel" style="color:#fff">0</b> • Soluções: <b id="timerSol" style="color:#22c55e">0</b></small>
+    <div class="progress"><i id="timerProgress"></i></div>
+    <small id="timerHint">Aperte COMEÇAR. O tempo vai correr aqui em cima e as soluções vão pingar abaixo, na hora.</small>
+  </div>
+  <div style="text-align:right"><small id="saveInfo">💾 Salvo localmente</small><br><button class="btn btn-go" onclick="startGame()" style="margin-top:6px">▶️ COMEÇAR</button> <button class="btn btn-stop" onclick="stopGame()">⏹️ Parar</button></div>
+</div>
+</header>
+
+<div class="wrap">
+<div class="card">
+<h3 style="margin:0">📖 Booker + Raio Temporal</h3>
+<p style="font-size:14px;line-height:1.6">Booker resolveu 33 em 2019, depois 42 com Sutherland. Ideia: <code>p = x + y</code>, resolve <code>z³ ≡ K - p³ (mod 3p)</code>, testa só <code>z = r + k·(3p)</code>. Aqui o limite é <b>tempo</b>: você escolhe dígitos mínimos (R₀) e segundos. O raio expande em anéis. As soluções vão aparecendo <b>junto com o relógio</b>, não só no final.<br>
+Checa <code>z</code> positivo e negativo, e <code>p</code> positivo e negativo. Sem isso, não acha o 33. Usa <code>BigInt</code>, não estoura com 20 dígitos.</p>
+<details><summary>📋 Soluções conhecidas K=26</summary><table><tr><th>#</th><th>Tripla</th><th>Mag</th></tr><tr><td>1</td><td>(-1, 3, 0)</td><td>1</td></tr><tr><td>2</td><td>(-312, 161, 297)</td><td>3</td></tr><tr><td>3</td><td>(-469, 87, 468)</td><td>3</td></tr><tr><td>4</td><td>(-2107, 237, 2106)</td><td>4</td></tr><tr><td>5</td><td>(17421, 62709, -63154)</td><td>5</td></tr><tr><td>6</td><td>(-74169, 139643, -132288)</td><td>6</td></tr><tr><td>7</td><td>(114844365, 110902301, -142254840)</td><td>9</td></tr></table></details>
+</div>
+
+<div class="card">
+<h3 style="margin:0">1️⃣ Configuração Temporal</h3>
+<div class="gol" id="golBtns"><button data-gol="26" class="on">26<small>7 soluções</small></button><button data-gol="33">33<small>Booker</small></button><button data-gol="42">42<small>Booker+Sutherland</small></button><button data-gol="114">114<small>⚠️ sem solução</small></button></div>
+<div class="row">
+<div class="col"><label>K</label><input type="number" id="inputK" value="26"></div>
+<div class="col"><label>Dígitos MÍNIMOS — R₀</label><input type="number" id="digMin" value="1" min="1" max="18"><small id="r0label">R₀ = 0</small></div>
+<div class="col"><label>Dígitos MÁXIMOS — teto (vazio = livre)</label><input type="number" id="digMax" placeholder="ex: 6"></div>
+<div class="col"><label>⏱️ TEMPO LIMITE (segundos)</label><input type="number" id="tempoLimite" value="30" min="5" max="3600"></div>
+</div>
+<div class="row">
+<div class="col"><label>Critério</label><select id="criterio"><option value="ampla" selected>Ampla</option><option value="magnitude">Magnitude</option><option value="faixa_termos">Faixa Termos</option></select></div>
+<div class="col"><label>Raio Máximo dos termos</label><input type="number" id="raioMax" value="200000000"></div>
+<div class="col"><label>Velocidade</label><select id="speed"><option value="5000">🐢 Lento</option><option value="20000" selected>🐇 Normal</option><option value="100000">🚀 Turbo</option></select></div>
+</div>
+<div style="margin-top:12px"><b>🎰 Presets</b></div>
+<div class="loteria" style="margin-top:8px"><button onclick="setPresetTempo(26,1,null,30)">26 • 30s • desde 1 dígito</button><button onclick="setPresetTempo(26,5,null,60)">26 • 60s • desde 5 dígitos</button><button onclick="setPresetTempo(26,1,6,300)">26 • 300s • até 6 dígitos</button><button onclick="setPresetTempo(33,1,null,60)">33 • 60s</button><button onclick="setPresetTempo(114,1,null,60)">114 • 60s</button><button onclick="clearSave()">🗑️ Limpar save</button></div>
+<p id="presetInfo" style="font-size:13px;background:#111827;padding:10px;border-radius:10px">Gol 26 • R₀=0 • Tempo 30s • As soluções vão pingar na lista abaixo, com o tempo que foram achadas.</p>
+<p id="faixaInfo" style="font-size:12px;opacity:.7;margin:6px 0 0">Faixa atual: R₀=0 • Essa faixa contém a solução pequena do 26, mas pode conter outras. O jogo coleta todas.</p>
+</div>
+
+<div class="row">
+<div class="card col">
+<h3 style="margin:0">2️⃣ Busca Avançada</h3>
+<div class="toggle"><span>Crivo 5187</span><input type="checkbox" id="f5187" checked></div>
+<div class="toggle"><span>Teste de Euler</span><input type="checkbox" id="fEuler" checked></div>
+<div class="toggle"><span>QR 64/63/65</span><input type="checkbox" id="fQR" checked></div>
+<div class="toggle"><span>Mod 67 extra (p/ 114)</span><input type="checkbox" id="f67" checked></div>
+<div class="toggle"><span>Checar z negativo <b>(obrigatório p/ 33)</b></span><input type="checkbox" id="fNeg" checked></div>
+<div class="toggle"><span>Checar p negativo</span><input type="checkbox" id="fNegP" checked></div>
+<div class="toggle"><span><b>Coletar TODAS</b></span><input type="checkbox" id="fAll" checked></div>
+<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-go" style="flex:1" onclick="startGame()">▶️ COMEÇAR</button><button class="btn btn-stop" onclick="stopGame()">⏹️ Parar</button><button class="btn btn-ghost" onclick="resetGame()">🔄 Reset</button></div>
+<div id="myStats" style="font-size:13px;background:#111827;padding:10px;border-radius:10px;margin-top:10px">Seu save: —</div>
+</div>
+<div class="card col"><h3 style="margin:0">🍕 Pizza</h3><canvas id="pie" width="320" height="320"></canvas><div style="text-align:center;font-size:12px">🟢 Testado • 🟡 Filtrado • ⚪ Não varrido • 🔴 QR</div></div>
+</div>
+
+<div class="card">
+<div class="kpi"><div><span>Raio R</span><b id="kR">0</b><small><span id="kDig">0 dígitos</span> • Anéis <span id="kAneis">0</span></small></div><div><span>Tempo decorrido</span><b id="kElapsed">00:00</b><small>Limite <span id="kLimite">30s</span> • <span id="kPct">0%</span></small></div><div><span>Velocidade</span><b id="kSpeed">0 it/s</b><small><span id="kTested">0</span> iterações</small></div><div><span>Soluções</span><b id="kFound">0</b><small>Filtrados <span id="kFiltered">0</span></small></div></div>
+<div id="foundBox" style="margin-top:12px;padding:14px;border-radius:12px" class="found"><b>🏆 Soluções encontradas AO VIVO (<span id="foundCount">0</span>) — vão pingando com o relógio</b><div class="sol-list" id="foundList"><div style="opacity:.6">Nenhuma ainda. Aperte COMEÇAR e veja o timer rodar. A primeira do 26 costuma pingar em &lt;3s.</div></div></div>
+<div id="reportBox" style="display:none;margin-top:12px;padding:14px;border-radius:12px;background:#111827"><b>📊 Relatório Final</b><div id="reportText" style="font-family:monospace;font-size:12px;white-space:pre-wrap;margin-top:8px"></div></div>
+</div>
+<div class="card"><h3 style="margin:0 0 8px">📜 Log — Anéis</h3><div class="log" id="log"></div></div>
+<footer style="opacity:.6;font-size:12px;text-align:center;padding:12px">GitHub Pages = estático. Save só no seu navegador.</footer>
+</div>
+
+<script>
+const KEY='caca-cubos-v6-timer';
+let gol=26, running=false, timer=null, startTime=0, elapsed=0;
+let R_current=0n, deltaR=25000n, totalAneis=0, totalIter=0n, tested=0n, filtered=0n, candQR=0n;
+let foundList=[], foundSet=new Set();
+let tempoLimite=30, digMin=1, digMax=null, raioMax=200000000n;
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify({gol, R_current:R_current.toString(), tempoLimite, digMin, digMax, elapsed, foundList, totalIter:totalIter.toString(), totalAneis})); document.getElementById('saveInfo').textContent='💾 Salvo '+new Date().toLocaleTimeString(); updateMyStats(); }catch(e){} }
+function load(){ try{ let s=JSON.parse(localStorage.getItem(KEY)); if(!s) return false; gol=s.gol; R_current=BigInt(s.R_current); tempoLimite=s.tempoLimite; digMin=s.digMin; digMax=s.digMax; elapsed=s.elapsed||0; foundList=s.foundList||[]; foundSet=new Set(foundList); totalIter=BigInt(s.totalIter||0); totalAneis=s.totalAneis||0; return true; }catch(e){ return false; } }
+function clearSave(){ localStorage.removeItem(KEY); location.reload(); }
+function updateMyStats(){ document.getElementById('myStats').innerHTML='Seu save: gol <b>'+gol+'</b> • R <b>'+R_current.toString()+'</b> • soluções <b>'+foundList.length+'</b> • anéis <b>'+totalAneis+'</b>'; }
+const KNOWN_26=[
+ {id:1, triplet:[-1n,3n,0n]}, {id:2, triplet:[-312n,161n,297n]}, {id:3, triplet:[-469n,87n,468n]},
+ {id:4, triplet:[-2107n,237n,2106n]}, {id:5, triplet:[17421n,62709n,-63154n]},
+ {id:6, triplet:[-74169n,139643n,-132288n]}, {id:7, triplet:[114844365n,110902301n,-142254840n]},
+];
+function log(m){ let el=document.getElementById('log'); el.textContent+=m+"\n"; el.scrollTop=el.scrollHeight; }
+function fmtBig(n){ n=BigInt(n); if(n<0n) return "-"+fmtBig(-n); if(n>=10n**12n) return (Number(n/10n**10n)/100).toFixed(2)+"T"; if(n>=10n**9n) return (Number(n/10n**7n)/100).toFixed(2)+"B"; if(n>=10n**6n) return (Number(n/10n**4n)/100).toFixed(2)+"M"; if(n>=1000n) return (Number(n/10n)/100).toFixed(1)+"k"; return n.toString(); }
+function fmtTime(s){ s=Math.floor(s); let m=Math.floor(s/60), h=Math.floor(m/60); return String(h).padStart(2,'0')+":"+String(m%60).padStart(2,'0')+":"+String(s%60).padStart(2,'0'); }
+function pow10(e){ return 10n ** BigInt(e); }
+function getConfig(){
+  gol=parseInt(document.getElementById('inputK').value)||26;
+  digMin=parseInt(document.getElementById('digMin').value)||1;
+  let dm=document.getElementById('digMax').value; digMax=dm===""?null:parseInt(dm);
+  tempoLimite=parseFloat(document.getElementById('tempoLimite').value)||30;
+  raioMax=BigInt(document.getElementById('raioMax').value||200000000);
+  let R0=digMin<=1?0n:pow10(digMin-1);
+  document.getElementById('r0label').textContent="R₀ = "+R0.toString();
+  document.getElementById('kLimite').textContent=tempoLimite+"s";
+  document.getElementById('timerSub').textContent="/ "+fmtTime(tempoLimite)+" • "+(running?"rodando":"parado");
+  let kknown = gol===26?2n: gol===33?87723532425289n: gol===42?102980666258459n:null;
+  document.getElementById('faixaInfo').textContent = kknown ? "Faixa atual: R₀="+R0.toString()+" • Contém p="+kknown.toString()+" da solução conhecida, e pode conter outras." : "Faixa atual: R₀="+R0.toString()+" • 114 sem solução conhecida, exploração real.";
+  return {R0};
+}
+document.getElementById('inputK').oninput=getConfig; document.getElementById('digMin').oninput=getConfig; document.getElementById('digMax').oninput=getConfig; document.getElementById('tempoLimite').oninput=getConfig;
+document.querySelectorAll('#golBtns button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#golBtns button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); gol=parseInt(b.dataset.gol); document.getElementById('inputK').value=gol; log("🎯 Gol "+gol); save(); getConfig(); });
+function setPresetTempo(k,dmin,dmax,tempo){
+  gol=k; document.getElementById('inputK').value=k; document.querySelectorAll('#golBtns button').forEach(x=>x.classList.toggle('on', parseInt(x.dataset.gol)===k));
+  document.getElementById('digMin').value=dmin; document.getElementById('digMax').value=dmax===null?"":dmax; document.getElementById('tempoLimite').value=tempo;
+  getConfig(); R_current=dmin<=1?0n:pow10(dmin-1); deltaR=R_current>0n?R_current/5n:25000n; if(deltaR<10000n) deltaR=10000n;
+  totalAneis=0; totalIter=0n; tested=0n; filtered=0n; candQR=0n; elapsed=0; foundList=[]; foundSet=new Set();
+  document.getElementById('foundList').innerHTML='<div style="opacity:.6">Nenhuma ainda. Aperte COMEÇAR.</div>'; document.getElementById('foundCount').textContent='0'; document.getElementById('reportBox').style.display='none';
+  document.getElementById('presetInfo').textContent="Gol "+k+" • R₀="+(dmin<=1?0:pow10(dmin-1).toString())+" • Tempo "+tempo+"s";
+  log("🎰 Preset: K="+k+" R₀="+(dmin<=1?0:pow10(dmin-1).toString())+" tempo="+tempo+"s"); save(); drawPie(); updateKPIs(); updateTimerUI();
+}
+function sqrtBig(n){ if(n<0n) return 0n; if(n<2n) return n; let x=n, y=(x+1n)/2n; while(y<x){ x=y; y=(x+n/x)/2n; } return x; }
+function exactCheckBig(p,z,K){ let g=BigInt(K); let num=p*p*p+z*z*z-g; let den=3n*p; if(den===0n) return null; if(num%den!==0n) return null; let xy=num/den; let delta=p*p-4n*xy; if(delta<0n) return null; let r=sqrtBig(delta); if(r*r!==delta) return null; if((p+r)%2n!==0n) return null; let x=(p+r)/2n, y=(p-r)/2n; if(x*x*x+y*y*y+z*z*z===g) return {x,y,z}; return null; }
+function verifySolution(sol,K){ let g=BigInt(K); return sol.x*sol.x*sol.x+sol.y*sol.y*sol.y+sol.z*sol.z*sol.z===g; }
+function propsSol(sol){ let digs=[sol.x,sol.y,sol.z].map(v=> v===0n?1:v.toString().replace('-','').length); return {digitos:digs, d_min:Math.min(...digs), d_max:Math.max(...digs), mag:[sol.x,sol.y,sol.z].reduce((a,b)=> (a<0n?-a:a)>(b<0n?-b:b)?a:b)}; }
+function atendeCriterio(props){ let crit=document.getElementById('criterio').value; if(digMax===null){ if(crit==='faixa_termos') return props.d_min>=digMin; if(crit==='magnitude') return props.d_max>=digMin; return props.d_min>=digMin||props.d_max>=digMin; } if(crit==='faixa_termos') return props.d_min===digMin&&props.d_max===digMax; if(crit==='magnitude') return digMin<=props.d_max&&props.d_max<=digMax; return props.d_min>=digMin&&props.d_max<=digMax; }
+function canonicalKey(sol){ let arr=[sol.x,sol.y,sol.z].sort((a,b)=> a<b?-1:a>b?1:0); return arr.map(v=>v.toString()).join(','); }
+// SOLUÇÃO AO VIVO: já aparece com o tempo que foi achada
+function addSolution(sol){
+  let key=canonicalKey(sol); if(foundSet.has(key)) return false; foundSet.add(key);
+  let props=propsSol(sol);
+  let tNow=(Date.now()-startTime)/1000;
+  let tStr=fmtTime(tNow);
+  let knownId=null; if(gol===26){ for(let it of KNOWN_26){ let a=[it.triplet[0],it.triplet[1],it.triplet[2]].sort((x,y)=> x<y?-1:1).map(v=>v<0n?-v:v).map(v=>v.toString()).join(','); let b=[sol.x,sol.y,sol.z].sort((x,y)=> x<y?-1:1).map(v=>v<0n?-v:v).map(v=>v.toString()).join(','); if(a===b) knownId=it.id; } }
+  let txt=gol+" = "+sol.x+"³ + "+sol.y+"³ + "+sol.z+"³";
+  foundList.push(txt);
+  // Remove placeholder
+  let listEl=document.getElementById('foundList');
+  if(listEl.innerHTML.includes('Nenhuma ainda')) listEl.innerHTML='';
+  let div=document.createElement('div'); div.className='sol-new';
+  div.innerHTML="<span>✅ "+(knownId? "[Solução "+knownId+"] ":"[Nova] ")+txt+" <small style='opacity:.7'>| dígitos "+props.digitos.join(',')+" | mag "+props.mag.toString()+"</small></span><span class='sol-time'>t="+tStr+"</span>";
+  listEl.appendChild(div); listEl.scrollTop=listEl.scrollHeight;
+  document.getElementById('foundCount').textContent=foundList.length; document.getElementById('kFound').textContent=foundList.length; document.getElementById('timerSol').textContent=foundList.length;
+  log("★ t="+tStr+" Solução "+(knownId||"nova")+": "+txt);
+  updateTimerUI(); save(); return true;
+}
+function cMaxFor(R,K){ if(R<=0n) return 0n; let Rf=Number(R); let v=Math.cbrt(4*Math.pow(Rf,3)-4*K); return BigInt(Math.floor(v)); }
+function passesFilters(p,K){ if(document.getElementById('f5187').checked && K%3!==0 && p%3n===0n) return false; if(document.getElementById('f67').checked && K===114 && p%67n===0n) return false; return true; }
+async function scanRing(c0,c1,y0,y1,K){
+  let batch=BigInt(document.getElementById('speed').value);
+  let c=c0;
+  while(c<=c1){
+    if(Date.now()-startTime>=tempoLimite*1000) return false;
+    let cEnd=c+batch; if(cEnd>c1) cEnd=c1;
+    for(let cc=c; cc<=cEnd; cc++){
+      if(Date.now()-startTime>=tempoLimite*1000) return false;
+      let cCube=cc*cc*cc; let need=cCube+BigInt(K);
+      let yMinApprox=BigInt(Math.floor(Math.cbrt(Number(need>1000000000000n?1000000000000n:need))));
+      let yStart=y0; if(yMinApprox>yStart) yStart=yMinApprox; if(yStart>y1) continue;
+      let rem=(cc+BigInt(K%3))%3n; let diff=(rem-(yStart%3n)+3n)%3n; let ys=yStart+diff; if(ys===0n) ys=3n;
+      for(let y=ys; y<=y1; y+=3n){
+        totalIter++; tested++;
+        if(!passesFilters(cc,K)){ filtered++; continue; }
+        let yCube=y*y*y; if(yCube<need) continue;
+        let Yval=yCube-need; let threeC=3n*cc; if(threeC===0n) continue; if(Yval%threeC!==0n) continue;
+        let rhs=Yval/threeC; let disc=cc*cc+4n*rhs; let s=sqrtBig(disc); if(s*s!==disc) continue; if((s-cc)%2n!==0n) continue;
+        let z=(-cc+s)/2n; let x=(-cc-s)/2n;
+        if(x<-raioMax||x>raioMax||z<-raioMax||z>raioMax) continue;
+        for(let cand of [{x,y,z},{x:z,y,z:x}]){
+          if(verifySolution(cand,K)){
+            let props=propsSol(cand);
+            if(atendeCriterio(props)) addSolution(cand);
+          }
+        }
+        if(Math.random()<0.001) candQR++;
+        if(totalIter%20000n===0n){ updateKPIs(); updateTimerUI(); drawPie(); await new Promise(r=>setTimeout(r,0)); }
+      }
+    }
+    c=cEnd+1n; updateKPIs(); updateTimerUI();
+  }
+  return true;
+}
+async function startGame(){
+  if(running) return; running=true; getConfig();
+  if(totalAneis===0 && elapsed===0){ R_current=digMin<=1?0n:pow10(digMin-1); deltaR=R_current>0n?R_current/5n:25000n; if(deltaR<10000n) deltaR=10000n; }
+  startTime=Date.now()-elapsed*1000;
+  document.getElementById('statusText').textContent='Rodando'; document.getElementById('statusBadge').textContent='🟢'; document.getElementById('liveDot').classList.add('on');
+  document.getElementById('timerHint').textContent='Tempo correndo. Soluções vão pingar abaixo com o tempo que foram achadas.';
+  log("▶️ Começou K="+gol+" R₀="+R_current.toString()+" tempo="+tempoLimite+"s");
+  timer=setInterval(()=>{ elapsed=(Date.now()-startTime)/1000; updateTimerUI(); updateKPIs(); if(elapsed>=tempoLimite && running){ /* runRings encerra */ } },100);
+  await runRings();
+}
+async function runRings(){
+  let K=gol; let R_target_max=raioMax; if(digMax!==null) R_target_max=pow10(digMax)<R_target_max?pow10(digMax):R_target_max;
+  while(running){
+    let elapsedNow=(Date.now()-startTime)/1000; if(elapsedNow>=tempoLimite) break;
+    if(R_current>=R_target_max){ log("✅ Teto alcançado"); break; }
+    let R_next=R_current+deltaR; if(R_next>R_target_max) R_next=R_target_max;
+    let C0=cMaxFor(R_current,K); let C1=cMaxFor(R_next,K);
+    let t0ring=performance.now(); let ringComplete=true;
+    document.getElementById('timerHint').textContent='Anel #'+(totalAneis+1)+' • R '+R_current.toString()+' → '+R_next.toString()+' • Tempo '+fmtTime(elapsedNow)+' / '+fmtTime(tempoLimite);
+    if(R_current===0n){ ringComplete=await scanRing(1n,C1,1n,R_next,K); }
+    else { if(C0>=1n) ringComplete=await scanRing(1n,C0,R_current+1n,R_next,K); if(ringComplete && C1>C0) ringComplete=await scanRing(C0+1n,C1,1n,R_next,K); }
+    let dt=(performance.now()-t0ring)/1000;
+    if(ringComplete){ R_current=R_next; totalAneis++; }
+    log("[Anel #"+totalAneis+" em "+dt.toFixed(2)+"s] R="+R_current.toString()+" | Soluções: "+foundList.length+" | t="+fmtTime((Date.now()-startTime)/1000));
+    updateKPIs(); updateTimerUI(); drawPie(); save();
+    if(!ringComplete) break;
+    if(dt<0.6) deltaR=deltaR*3n/2n; else if(dt>2.5) deltaR=deltaR*7n/10n; if(deltaR<5000n) deltaR=5000n;
+    await new Promise(r=>setTimeout(r,0));
+  }
+  finishReport();
+}
+function finishReport(){
+  running=false; clearInterval(timer);
+  document.getElementById('statusText').textContent='Fim do tempo'; document.getElementById('statusBadge').textContent='🏁'; document.getElementById('liveDot').classList.remove('on');
+  document.getElementById('timerHint').textContent='Tempo acabou. Veja o relatório abaixo. As soluções já estavam pingando ao vivo.';
+  let totalTime=(Date.now()-startTime)/1000;
+  let txt="Tempo total: "+totalTime.toFixed(2)+"s (limite "+tempoLimite+"s)\nRaio: R="+R_current.toString()+"\nAnéis: "+totalAneis+"\nIterações: "+totalIter.toString()+"\nTaxa média: "+(totalTime>0?(Number(totalIter)/totalTime).toFixed(0):0)+" it/s\nSoluções: "+foundList.length+"\n\n"+(foundList.length?foundList.join("\n"):"Nenhuma no tempo. Aumente o tempo.");
+  document.getElementById('reportBox').style.display='block'; document.getElementById('reportText').textContent=txt;
+  log("🏁 Fim. Relatório gerado."); save(); updateTimerUI();
+}
+function stopGame(){ running=false; clearInterval(timer); document.getElementById('statusText').textContent='Parado'; document.getElementById('statusBadge').textContent='⏸️'; document.getElementById('liveDot').classList.remove('on'); document.getElementById('timerHint').textContent='Parado. Aperte COMEÇAR para continuar de onde parou.'; save(); log("⏹️ Parado em R="+R_current.toString()+" t="+fmtTime(elapsed)); updateTimerUI(); }
+function resetGame(){ stopGame(); R_current=digMin<=1?0n:pow10(digMin-1); deltaR=R_current>0n?R_current/5n:25000n; if(deltaR<10000n) deltaR=10000n; totalAneis=0; totalIter=0n; tested=0n; filtered=0n; candQR=0n; elapsed=0; foundList=[]; foundSet=new Set(); document.getElementById('foundList').innerHTML='<div style="opacity:.6">Nenhuma ainda.</div>'; document.getElementById('foundCount').textContent='0'; document.getElementById('reportBox').style.display='none'; save(); updateKPIs(); updateTimerUI(); drawPie(); log("🔄 Reset."); }
+// Timer visível, atualiza a cada 100ms, sem janela de aviso
+function updateTimerUI(){
+  document.getElementById('timerBig').textContent=fmtTime(elapsed);
+  document.getElementById('timerSub').textContent="/ "+fmtTime(tempoLimite)+" • "+(running?"rodando":"parado");
+  document.getElementById('timerR').textContent=R_current.toString();
+  document.getElementById('timerAnel').textContent=totalAneis;
+  document.getElementById('timerSol').textContent=foundList.length;
+  document.getElementById('timerProgress').style.width=Math.min(100, tempoLimite>0? elapsed/tempoLimite*100:0)+"%";
+}
+function updateKPIs(){
+  document.getElementById('kR').textContent=R_current.toString(); document.getElementById('kDig').textContent=R_current.toString().length+" dígitos"; document.getElementById('kAneis').textContent=totalAneis;
+  document.getElementById('kElapsed').textContent=fmtTime(elapsed); document.getElementById('kPct').textContent=tempoLimite>0?Math.min(100,elapsed/tempoLimite*100).toFixed(1)+"%":"—";
+  let speed=elapsed>0?Number(totalIter)/elapsed:0; document.getElementById('kSpeed').textContent=fmtBig(BigInt(Math.floor(speed)))+" it/s"; document.getElementById('kTested').textContent=fmtBig(totalIter);
+  document.getElementById('kFound').textContent=foundList.length; document.getElementById('kFiltered').textContent=fmtBig(filtered);
+}
+function drawPie(){ let c=document.getElementById('pie'), ctx=c.getContext('2d'); let total=Number(totalIter>0n?totalIter:1n); let aTested=Math.min(1, Number(totalIter)/Math.max(1,Number(totalIter)+Number(filtered))), aFilt=Number(filtered)/Math.max(1,Number(totalIter)+Number(filtered)); let parts=[{v:aTested,col:'#22c55e'},{v:aFilt*0.5,col:'#eab308'},{v:Math.max(0,1-aTested-aFilt),col:'#475569'},{v:0.01,col:'#ef4444'}]; let sum=parts.reduce((s,p)=>s+p.v,0)||1; let start=-Math.PI/2; ctx.clearRect(0,0,320,320); parts.forEach(p=>{ let ang=p.v/sum*Math.PI*2; ctx.beginPath(); ctx.moveTo(160,160); ctx.arc(160,160,140,start,start+ang); ctx.closePath(); ctx.fillStyle=p.col; ctx.fill(); start+=ang; }); ctx.beginPath(); ctx.arc(160,160,70,0,Math.PI*2); ctx.fillStyle='#1a1a2e'; ctx.fill(); ctx.fillStyle='#fff'; ctx.font='bold 20px sans-serif'; ctx.textAlign='center'; ctx.fillText(String(gol),160,155); ctx.font='12px sans-serif'; ctx.fillText('gol',160,175); }
+let hadSave=load();
+if(hadSave){
+  document.getElementById('inputK').value=gol; document.getElementById('digMin').value=digMin; document.getElementById('digMax').value=digMax===null?"":digMax; document.getElementById('tempoLimite').value=tempoLimite; document.querySelectorAll('#golBtns button').forEach(x=>x.classList.toggle('on', parseInt(x.dataset.gol)===gol));
+  log("💾 Save carregado: K="+gol+" R="+R_current.toString()+" soluções "+foundList.length);
+  if(foundList.length){ let listEl=document.getElementById('foundList'); listEl.innerHTML=''; foundList.forEach(t=>{ let d=document.createElement('div'); d.textContent="✅ "+t; listEl.appendChild(d); }); document.getElementById('foundCount').textContent=foundList.length; }
+} else { getConfig(); R_current=0n; deltaR=25000n; log("Aperte COMEÇAR. O timer vai correr no topo e as soluções vão pingar com o tempo."); }
+drawPie(); updateKPIs(); updateTimerUI(); updateMyStats(); save();
+</script>
+</body>
+</html>

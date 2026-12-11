@@ -35,9 +35,9 @@ from numba import get_num_threads, njit, prange
 # CONFIGURAÇÃO PADRÃO
 # ==============================================================================
 K_DEFAULT           = 26             # Valor alvo da soma de cubos: x³ + y³ + z³ = K
-DIGITOS_MIN_DEFAULT = 9              # Mínimo de dígitos na faixa (ponto central inicial)
+DIGITOS_MIN_DEFAULT = 1              # Mínimo de dígitos na faixa (ponto central inicial)
 DIGITOS_MAX_DEFAULT = None           # Máximo de dígitos (None = livre até esgotar o tempo)
-TEMPO_DEFAULT       = 300.0           # Tempo limite padrão em segundos (ex: 300.0)
+TEMPO_DEFAULT       = 30.0           # Tempo limite padrão em segundos (ex: 300.0)
 N_CHUNKS            = 64
 RAIO_MAX_DEFAULT    = 200_000_000
 CRITERIO_DEFAULT    = 'ampla'        # 'ampla', 'faixa_termos' ou 'magnitude'
