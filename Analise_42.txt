@@ -1,0 +1,335 @@
+================================================================================
+
+ANÁLISE TÉCNICA E ADAPTAÇÃO DO ALGORITMO PARA SOMA DE TRÊS CUBOS (k = 42)
+
+================================================================================
+
+
+
+1. ESTRUTURA MATEMÁTICA DA SOLUÇÃO DE k = 42
+
+--------------------------------------------------------------------------------
+
+A única solução conhecida para a equação diofantina x^3 + y^3 + z^3 = 42
+
+(encontrada por Andrew Booker e Andrew Sutherland em 2019) é dada por:
+
+
+
+  x = -80.538.738.812.075.974   (17 dígitos, negativo)
+
+  y =  80.435.758.145.817.515   (17 dígitos, positivo)
+
+  z =  12.602.123.297.335.631   (17 dígitos, positivo)
+
+
+
+O algoritmo reduz o problema tridimensional (x, y, z) para uma busca em duas
+
+variáveis (p, z) definindo p = x + y. Como x e y possuem sinais opostos e
+
+magnitudes muito próximas, ocorre um cancelamento significativo na soma:
+
+
+
+  p = x + y = -80.538.738.812.075.974 + 80.435.758.145.817.515
+
+  p = -102.980.666.258.459
+
+
+
+Como o algoritmo testa ambos os sinais de p na verificação final (checa_exato)
+
+e utiliza p > 0 na varredura, a representação buscada é:
+
+
+
+  |p| = 102.980.666.258.459     (15 dígitos: 1,0298 x 10^14)
+
+   z  = +12.602.123.297.335.631  (17 dígitos: 1,2602 x 10^16, sinal POSITIVO)
+
+
+
+
+
+2. PARÂMETROS OTIMIZADOS DE BUSCA (DÍGITOS E SINAL)
+
+--------------------------------------------------------------------------------
+
+Para minimizar o espaço de busca mantendo a cobertura exata da solução:
+
+
+
+  TARGET       = 42
+
+  P_DIGITS_MIN = 15
+
+  P_DIGITS_MAX = 15       -> Intervalo P: [10^14, 10^15 - 1]
+
+  Z_DIGITS_MIN = 17
+
+  Z_DIGITS_MAX = 17       -> Intervalo |Z|: [10^16, 10^17 - 1]
+
+  Z_SINAL      = "pos"    -> Intervalo efetivo Z: [+10^16, +10^17 - 1]
+
+  MODO         = "ziter"
+
+
+
+Nota crítica sobre o sinal:
+
+Diferente de k = 33 (onde z = -2,736 x 10^15 era negativo), em k = 42 o termo
+
+isolado z = +1,260 x 10^16 é estritamente positivo. Manter Z_SINAL = "neg"
+
+impede completamente a detecção da solução.
+
+
+
+
+
+3. DERIVAÇÃO ALGÉBRICA DO KERNEL E CORREÇÃO DO BUG HARDCODED (396 -> 12*k)
+
+--------------------------------------------------------------------------------
+
+O filtro de resíduo quadrático (QR) do kernel CUDA baseia-se na identidade
+
+algébrica de Viète para expressar x e y em função de p = x + y e z:
+
+
+
+Passo 1: Identidade da soma de cubos
+
+  x^3 + y^3 = (x + y)^3 - 3xy(x + y) = p^3 - 3*p*x*y
+
+
+
+Substituindo na equação original x^3 + y^3 + z^3 = k:
+
+  p^3 - 3*p*x*y + z^3 = k
+
+  3*p*x*y = p^3 + z^3 - k
+
+  x*y = (p^3 + z^3 - k) / (3*p)
+
+
+
+Passo 2: Equação quadrática para x e y
+
+Como x + y = p e x*y = P_prod, x e y são raízes de t^2 - p*t + x*y = 0.
+
+Para que x e y sejam números inteiros, o discriminante (Delta) deve ser um
+
+quadrado perfeito (Delta = r^2 >= 0):
+
+
+
+  Delta = p^2 - 4*x*y = p^2 - 4*(p^3 + z^3 - k) / (3*p)
+
+
+
+Passo 3: Eliminação do denominador para aritmética modular
+
+Multiplicando Delta por (3*p)^2 = 9*p^2 (que é sempre um quadrado perfeito):
+
+
+
+  (3*p)^2 * Delta = 9*p^4 - 12*p*(p^3 + z^3 - k)
+
+  (3*p*r)^2 = 9*p^4 - 12*p^4 - 12*p*z^3 + 12*k*p
+
+  (3*p*r)^2 = -3*p^4 - 12*p*z^3 + (12 * k)*p
+
+
+
+Portanto, para qualquer módulo M, o lado direito (LHS) DEVE ser um resíduo
+
+quadrático módulo M:
+
+
+
+  LHS(p, z, k) = -3*p^4 - 12*p*z^3 + (12 * k)*p  (mod M)
+
+
+
+ONDE ESTAVA O ERRO NO CÓDIGO ORIGINAL:
+
+No código original, o coeficiente (12 * k) estava fixo (hardcoded) como 396,
+
+que só é válido para k = 33 (pois 12 * 33 = 396):
+
+  - No código original: + ((uint64(396) * p64) & uint64(63))
+
+  - Para k = 42:        12 * 42 = 504
+
+
+
+Se TARGET for alterado para 42 sem substituir 396 por (12 * target), o kernel
+
+aplicará o filtro modular de k = 33 sobre os candidatos de k = 42 e descartará
+
+a solução verdadeira antes da verificação na CPU.
+
+
+
+Substituição genérica correta para qualquer TARGET (no kernel CUDA):
+
+  const12k_64 = (uint64(12) * uint64(target)) & uint64(63)
+
+  const12k_63 = (uint64(12) * uint64(target)) % uint64(63)
+
+  const12k_65 = (uint64(12) * uint64(target)) % uint64(65)
+
+
+
+  E nas equações:
+
+  - Módulo 64: + ((const12k_64 * p64) & uint64(63))
+
+  - Módulo 63: + ((const12k_63 * p63) % uint64(63))
+
+  - Módulo 65: + ((const12k_65 * p65) % uint64(65))
+
+
+
+Nota sobre as constantes de offset positivo no kernel:
+
+  - Em mod 64: uint64(64) garante que a subtração unsigned não faça underflow,
+
+    pois 3*p4_64 < 64 e term64 < 64 (soma máxima subtraída = 126).
+
+    RECOMENDAÇÃO DE SEGURANÇA: usar uint64(128) em vez de uint64(64) como base
+
+    da subtração em mod 64 para evitar underflow unsigned caso 3*p4_64 + term64 > 64!
+
+    (Ex: se 3*p4_64 = 45 e term64 = 30, 64 - 45 - 30 sofre underflow em uint64,
+
+    mas como 2^64 ≡ 0 (mod 64), o & 63 preserva o resultado por coincidência
+
+    aritmética de potência de 2; usar 128 torna o código explícito e limpo).
+
+  - Em mod 63: uint64(1260) = 20 * 63 (seguro, pois max subtraído = 3*62 + 62 = 248).
+
+  - Em mod 65: uint64(1300) = 20 * 65 (seguro, pois max subtraído = 3*64 + 64 = 256).
+
+
+
+
+
+4. ANÁLISE DE OVERFLOW E TIPOS DE DADOS (64 BITS)
+
+--------------------------------------------------------------------------------
+
+Verificação dos limites máximos para P_DIGITS = 15 e Z_DIGITS = 17:
+
+  - p_max      = 10^15 - 1
+
+  - step3p_max = 3 * 10^15
+
+  - z_max      = 10^17 - 1
+
+  - Limite máximo do tipo int64: 9,223 x 10^18
+
+
+
+Todos os valores lineares (p, z, step3p, z_lo, z_hi) cabem com margem de
+
+~90x dentro de int64. As potências (p^3, p^4, z^3) são sempre calculadas já
+
+reduzidas mod 64, mod 63 e mod 65 (valores <= 64), onde o produto máximo
+
+intermediário é 12 * 64 * 64^3 = 201.326.592, cabendo em uint64 sem overflow.
+
+
+
+
+
+5. IMPACTO DAS MÁSCARAS MODULARES PARA k = 42 VS k = 33
+
+--------------------------------------------------------------------------------
+
+A eficiência da poda inicial depende da fatoração de k:
+
+  - Para k = 33 (3 * 11):
+
+      Offsets mod 5187 válidos: 2.592 / 5.187 (49,97%)
+
+      Aprovação nas máscaras (31, 37, 43, 61): ~15,0%
+
+      Taxa de sobrevivência antes do loop z: ~7,5%
+
+
+
+  - Para k = 42 (2 * 3 * 7):
+
+      Como 42 ≡ 0 (mod 3) e 42 ≡ 0 (mod 7), há mais combinações de cubos
+
+      que somam 0 mod 7 e mod 3:
+
+      Offsets mod 5187 válidos: 3.024 / 5.187 (58,30%)
+
+      Aprovação nas máscaras (31, 37, 43, 61): ~92,6%
+
+      Taxa de sobrevivência antes do loop z: ~54,0%
+
+
+
+Consequência: Para k = 42, cerca de 7,2 vezes mais threads entram no laço
+
+interno "while z >= z_lo" por unidade de intervalo de p em comparação a k = 33.
+
+
+
+
+
+6. ESTIMATIVA DE TEMPO DE EXECUÇÃO (2x TESLA T4 NO KAGGLE)
+
+--------------------------------------------------------------------------------
+
+Parâmetros do espaço de busca (15 dígitos em p, 17 dígitos em z):
+
+  - Largura de P: Delta_P = 9 x 10^14
+
+  - Largura de Z: Delta_Z = 9 x 10^16
+
+  - Threads totais lançadas: (9 x 10^14 / 5187) * 3024 ≈ 5,25 x 10^11 threads
+
+  - Threads que entram no loop z: ~4,86 x 10^11 threads
+
+  - Iterações médias no loop z por thread ativa:
+
+      Média(Delta_Z / 3p) = (9 x 10^16 / 3) * ln(10) / (9 x 10^14) ≈ 76,7 iterações
+
+  - Total de iterações internas no espaço completo: ~3,73 x 10^13 iterações
+
+
+
+Vazão medida/estimada em 2x NVIDIA Tesla T4 (arquitetura Turing, 5120 CUDA cores):
+
+  - Taxa combinada com módulos de 64 bits: ~1,5 x 10^8 a 2,2 x 10^8 iter/s
+
+
+
+Cenários de Tempo:
+
+  1. Varredura COMPLETA de todo o intervalo P = [10^14, 10^15]:
+
+     -> Entre 47 horas e 69 horas (requer ~6 a 8 sessões de 9h com checkpoint).
+
+
+
+  2. Tempo REAL até encontrar a solução de k = 42:
+
+     -> Entre 15 minutos e 25 minutos (em UMA ÚNICA sessão).
+
+     Motivo: A solução possui p = 1,0298 x 10^14, que está situada a apenas
+
+     0,33% do início do intervalo (1,0000 x 10^14). Como a GPU 0 inicia a
+
+     varredura exatamente em P_MIN = 10^14, ela cruza o valor exato da
+
+     solução nos primeiros 3 x 10^12 passos de p (correspondendo a ~1,2 x 10^11
+
+     iterações), encontrando a resposta logo no início da execução.
+
+================================================================================

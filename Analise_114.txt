@@ -1,0 +1,347 @@
+================================================================================
+
+ANÁLISE TÉCNICA E ADAPTAÇÃO DO ALGORITMO PARA SOMA DE TRÊS CUBOS (k = 114)
+
+LIMITES ESTENDIDOS ATÉ 20 DÍGITOS (10^20)
+
+================================================================================
+
+
+
+1. CONTEXTO MATEMÁTICO E ESTIMATIVA DA SOLUÇÃO PARA k = 114
+
+--------------------------------------------------------------------------------
+
+A equação diofantina x^3 + y^3 + z^3 = 114 é o menor inteiro positivo sem
+
+solução conhecida após a resolução de k = 33 e k = 42 em 2019 (por Booker e
+
+Sutherland).
+
+
+
+Como 114 ≡ 6 (mod 9), não existe obstrução modular (congruências mod 9
+
+impedem apenas valores k ≡ 4 ou 5 mod 9). Pela heurística de Heath-Brown,
+
+existem infinitas soluções inteiras para k = 114, com densidade logarítmica.
+
+
+
+Baseado nos limites já descartados pela literatura computacional (varreduras
+
+anteriores até ~10^17 - 10^18 sem sucesso), estima-se que a menor solução
+
+para k = 114 apresente:
+
+  - Termo isolado |z|: entre 19 e 20 dígitos (10^18 <= |z| < 10^20)
+
+  - Soma reduzida p = |x + y|: entre 15 e 18 dígitos (10^14 <= p < 10^18)
+
+  - Sinais: como 114 > 0, dois termos têm sinais opostos e magnitudes muito
+
+    próximas (formando p = |x + y| pequeno) e o terceiro termo (z) pode ser
+
+    positivo ou negativo (exigindo Z_SINAL = "ambos" ou duas passadas).
+
+
+
+
+
+2. PADRÕES DE PODA MODULAR E ALTERAÇÃO ALGEBRICA PARA k = 114
+
+--------------------------------------------------------------------------------
+
+A fatoração prima de k = 114 é:
+
+  114 = 2 * 3 * 19
+
+
+
+Isso altera substancialmente o comportamento das tabelas de poda em relação
+
+a k = 33 (3 * 11) e k = 42 (2 * 3 * 7):
+
+
+
+A) Passo base (STEP = 5187 = 3 * 7 * 13 * 19):
+
+  - Módulo 3:  114 ≡ 0 (mod 3)  -> exige 3 não divide p (2/3 classes = 66,67%)
+
+  - Módulo 7:  114 ≡ 2 (mod 7)  -> 6/7 classes válidas: {1, 2, 3, 4, 5, 6}
+
+  - Módulo 13: 114 ≡ 10 (mod 13)-> 12/13 classes válidas: {1..12}
+
+  - Módulo 19: 114 ≡ 0 (mod 19) -> TODAS as 19/19 classes são válidas!
+
+    (Como 19 divide 114, o primo 19 perde totalmente o poder de poda).
+
+
+
+  Total de offsets válidos em STEP = 5187:
+
+    2 * 6 * 12 * 19 = 2.736 offsets de 5.187 (52,75% de aprovação inicial).
+
+
+
+B) Máscaras de filtro rápido (31, 37, 43, 61):
+
+  - Módulo 31: 30/31 classes válidas (96,77%)
+
+  - Módulo 37: 36/37 classes válidas (97,30%)
+
+  - Módulo 43: 42/43 classes válidas (97,77%)
+
+  - Módulo 61: 61/61 classes válidas (100,00% -> 114^20 ≡ 1 mod 61, sem corte)
+
+
+
+  Taxa combinada das máscaras: 91,97%.
+
+  Sobrevivência líquida antes do laço z: 0,5275 * 0,9197 = 48,51% dos valores
+
+  de p (cerca de 6,5x mais permissivo que o filtro de k = 33, que era 7,5%).
+
+
+
+C) Correção da constante algébrica no kernel (12 * k):
+
+  Na identidade derivada do discriminante:
+
+    (3*p*r)^2 = -3*p^4 - 12*p*z^3 + (12 * k)*p
+
+
+
+  Para k = 114, o termo linear em p é:
+
+    12 * 114 = 1.368
+
+
+
+  Reduções modulares obrigatórias no kernel (substituindo o antigo 396):
+
+    - Módulo 64: 1368 mod 64 = 24
+
+    - Módulo 63: 1368 mod 63 = 45
+
+    - Módulo 65: 1368 mod 65 = 3
+
+
+
+D) Aprimoramento de poda recomendado para k = 114:
+
+  Como mod 19 e mod 61 não filtram nada para k = 114, recomenda-se incluir
+
+  um filtro adicional mod 67 (67 ≡ 1 mod 3, cortando ~1/3 dos casos) ou
+
+  aplicar a regra de reciprocidade cúbica sobre os fatores primos q de p:
+
+  se q | p e q ≡ 1 (mod 3), então z^3 ≡ 114 (mod q) só possui solução se
+
+  114^((q-1)/3) ≡ 1 (mod q), o que elimina 2/3 dos candidatos por fator primo.
+
+
+
+
+
+3. O PROBLEMA DO ESTOURO DE 64 BITS (20 DÍGITOS) E SOLUÇÃO DE CODIFICAÇÃO
+
+--------------------------------------------------------------------------------
+
+Limites numéricos dos tipos inteiros de 64 bits:
+
+  - int64  máximo:  9.223.372.036.854.775.807  (~9,22 x 10^18 -> 19 dígitos)
+
+  - uint64 máximo: 18.446.744.073.709.551.615  (~1,84 x 10^19 -> 19,2 dígitos)
+
+  - Alvo 20 dígitos: 99.999.999.999.999.999.999 (10^20 - 1)
+
+
+
+Pontos exatos onde o código atual quebra em 20 dígitos:
+
+  1. Z_LO / Z_HI = ±10^20: Estoura int64 e uint64. No Numba CUDA, np.int64(Z_LO)
+
+     lança OverflowError imediato na CPU antes de chamar o kernel.
+
+  2. step3p = int64(3) * p: Estoura int64 quando p > 3,074 x 10^18 (19 dígitos).
+
+  3. Buffers cand_p e cand_z: Declarados como np.int64, truncam ou corrompem
+
+     qualquer candidato com 20 dígitos.
+
+
+
+Como corrigir na arquitetura do kernel GPU (Emulação de 128 bits leve):
+
+Como o Numba CUDA não possui int128 nativo, a solução mais rápida em GPUs
+
+Turing (Tesla T4) é dividir os números de 128 bits em pares (hi, lo) de uint64
+
+(onde Valor = hi * 2^64 + lo) e eliminar divisões de 128 bits dentro do laço:
+
+
+
+  Passo A - Pré-cálculo antes do laço "while" (uma vez por thread):
+
+    Calcula-se na CPU (ou no início da thread em 128 bits) os resíduos iniciais
+
+    do primeiro z válido (z_start):
+
+      r64 = z_start mod 64
+
+      r63 = z_start mod 63
+
+      r65 = z_start mod 65
+
+    E os passos reduzidos de 3*p:
+
+      s64 = (3 * p) mod 64
+
+      s63 = (3 * p) mod 63
+
+      s65 = (3 * p) mod 65
+
+    E o número total de iterações do laço:
+
+      n_iters = (z_hi - z_lo) // (3 * p)   (cabe perfeitamente em int64!)
+
+
+
+  Passo B - Dentro do laço "for it in range(n_iters)":
+
+    Em vez de subtrair 3*p de um inteiro de 128 bits e calcular "% 63" e "% 65"
+
+    a cada iteração (que custaria dezenas de ciclos de emulação), atualiza-se
+
+    apenas os resíduos pequenos em 32 bits:
+
+      r64 = (r64 - s64) & 63
+
+      r63 = r63 - s63; if r63 < 0: r63 += 63
+
+      r65 = r65 - s65; if r65 < 0: r65 += 65
+
+
+
+    Ganho duplo: resolve completamente o estouro de 64 bits até 38 dígitos
+
+    (128 bits) E acelera o laço interno em ~2x a 3x por eliminar as instruções
+
+    de módulo 64-bit de dentro do while.
+
+
+
+  Passo C - Reconstrução de z apenas quando passar nos filtros QR:
+
+    Somente quando um candidato passa por mod 64, mod 63 e mod 65 (evento
+
+    raríssimo), reconstrói-se z = z_start - it * (3*p) em dois uint64
+
+    (cand_z_hi[pos], cand_z_lo[pos]) para envio à CPU, onde o Python
+
+    calcula z = (int(hi) << 64) | int(lo) com precisão arbitrária nativa.
+
+
+
+
+
+4. CÁLCULO DO TEMPO DE EXECUÇÃO (ALGORITMO ZITER ATUAL VS OTIMIZADO)
+
+--------------------------------------------------------------------------------
+
+Cenário 1: Mantendo o algoritmo ziter atual (varredura linear z -= 3p)
+
+  - Espaço de busca de z: [-10^20, +10^20] -> Delta_Z = 2 x 10^20
+
+  - Analisando UMA década de p (ex: p de 10^15 a 10^16, Delta_P = 9 x 10^15):
+
+      Threads ativas = (9 x 10^15) * 0,4851 ≈ 4,36 x 10^15
+
+      Iterações totais de z na década:
+
+        Iters ≈ (Delta_Z / 3) * ln(10) * 0,4851
+
+        Iters ≈ (2 x 10^20 / 3) * 2,3026 * 0,4851 ≈ 7,45 x 10^19 iterações
+
+
+
+  - Vazão em 2x NVIDIA Tesla T4 (com resíduos incrementais otimizados):
+
+      ~3,0 x 10^8 iterações/segundo
+
+
+
+  - Tempo para varrer UMA única década de p com |z| até 10^20:
+
+      7,45 x 10^19 / 3,0 x 10^8 = 2,48 x 10^11 segundos ≈ 7.870 anos.
+
+
+
+  Conclusão sobre o ziter puro: É inviável para 20 dígitos em hardware comum,
+
+  pois o custo cresce linearmente com o tamanho máximo de |z| (10^20).
+
+
+
+
+
+5. APRIMORAMENTO ALGORÍTMICO INDISPENSÁVEL (CRIVO + CRT COMPLETO)
+
+--------------------------------------------------------------------------------
+
+Para viabilizar a busca de k = 114 em 20 dígitos nas GPUs do Kaggle, deve-se
+
+abandonar o passo linear z -= 3p e adotar o método de Booker-Sutherland
+
+(fatoração em bloco de p + Teorema Chinês dos Restos):
+
+
+
+  1. Peneira de Crivo Segmentado (CPU):
+
+     Gera-se um bloco contíguo de valores de p (ex: 10^7 valores de p) e
+
+     fatora-se todos simultaneamente usando primos pequenos (até 10^7).
+
+     Isso permite obter a fatoração prima completa de p em microssegundos.
+
+
+
+  2. Raízes Cúbicas Modulares (Algoritmo de Adleman-Manders-Miller):
+
+     Corrigir a função "raiz_cubica_mod_p" do código original (que atualmente
+
+     retorna [] quando p >= 10^6 e p ≡ 1 mod 3) implementando o algoritmo de
+
+     Adleman-Manders-Miller (equivalente cúbico de Tonelli-Shanks).
+
+     Com isso, resolve-se z^3 ≡ 114 - p^3 (mod 3*p) exatamente para qualquer
+
+     tamanho de p, sem buracos de cobertura.
+
+
+
+  3. Salto Direto na GPU:
+
+     Em vez de iterar (2 x 10^20) / (3*p) vezes, cada p gera em média apenas
+
+     4 a 12 raízes modulares r (mod 3*p). A GPU testa diretamente apenas os
+
+     candidatos z = r + m*(3*p) que caem na faixa de 19-20 dígitos.
+
+
+
+  4. Novo Tempo Estimado com Crivo + CRT Completo (2x Tesla T4):
+
+     - Redução de trabalho em relação ao ziter: fator de ~10^5 vezes para p na
+
+       faixa de 15 dígitos (p ~ 10^14 - 10^15) e ~10^4 vezes para 16 dígitos.
+
+     - Tempo para varrer toda a faixa p in [10^14, 10^15] com |z| até 10^20:
+
+       Cai de 7.870 anos para aproximadamente 25 a 45 horas (3 a 5 sessões
+
+       de 9 horas no Kaggle utilizando o sistema de checkpoint).
+
+================================================================================
